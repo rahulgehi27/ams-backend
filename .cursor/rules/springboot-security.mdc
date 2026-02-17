@@ -1,0 +1,140 @@
+---
+description: Comprehensive security guidelines for Spring Boot and Java applications
+alwaysApply: true
+---
+
+# Spring Boot Security Guide
+
+## Authentication & JWT
+
+- Use `spring-security-oauth2-resource-server` or JJWT for JWT handling; never hand-roll token parsing.
+- Store JWT signing keys and secrets in environment variables or a vault — never in source code or `application.yml`.
+- Set short-lived access tokens (15–30 min) with refresh token rotation.
+- Validate `iss`, `aud`, `exp`, and `nbf` claims on every request.
+
+```java
+// ❌ BAD — secret hard-coded
+String secret = "myHardCodedSecret123";
+
+// ✅ GOOD — injected from environment
+@Value("${jwt.signing-key}")
+private String signingKey;
+```
+
+## Authorization
+
+- Apply method-level security with `@PreAuthorize` / `@Secured` in addition to URL-based rules.
+- Follow least-privilege: deny by default, explicitly permit only required endpoints.
+- Never rely solely on client-side role checks.
+
+```java
+// ✅ GOOD — explicit role check at method level
+@PreAuthorize("hasRole('ADMIN')")
+public void deleteUser(Long id) { ... }
+```
+
+## Input Validation & Injection Prevention
+
+- Annotate all request DTOs with Bean Validation (`@NotNull`, `@Size`, `@Email`, `@Pattern`) and trigger with `@Valid`.
+- Use parameterized queries or Spring Data JPA methods — never concatenate user input into SQL or JPQL.
+- Sanitize any input that will be reflected in responses to prevent XSS.
+
+```java
+// ❌ BAD — SQL injection risk
+@Query("SELECT u FROM User u WHERE u.name = '" + name + "'")
+
+// ✅ GOOD — parameterized
+@Query("SELECT u FROM User u WHERE u.name = :name")
+List<User> findByName(@Param("name") String name);
+```
+
+## CSRF & CORS
+
+- For stateless JWT APIs, CSRF can be disabled; document the rationale.
+- Configure CORS explicitly — never use `allowedOrigins("*")` in production.
+- Whitelist only trusted origins, methods, and headers.
+
+```java
+// ✅ GOOD — restrictive CORS
+@Bean
+public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration config = new CorsConfiguration();
+    config.setAllowedOrigins(List.of("https://app.example.com"));
+    config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
+    config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+    config.setAllowCredentials(true);
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", config);
+    return source;
+}
+```
+
+## Password Handling
+
+- Always use `BCryptPasswordEncoder` (or Argon2/scrypt) with a strength factor of at least 10.
+- Never log, return, or store passwords in plain text.
+- Enforce password complexity rules at the DTO validation layer.
+
+## Secrets Management
+
+- Keep all secrets (DB credentials, API keys, signing keys) out of version control.
+- Use Spring `@ConfigurationProperties` bound to env vars or a secrets manager.
+- Add `application-local.yml`, `.env`, and any credentials files to `.gitignore`.
+
+## Security Headers
+
+- Add headers via Spring Security's `headers()` DSL or a custom filter:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Strict-Transport-Security` (HSTS)
+  - `Content-Security-Policy`
+  - Remove `Server` and `X-Powered-By` headers.
+
+## Error Handling & Information Leakage
+
+- Return generic error messages to clients; never expose stack traces, SQL errors, or internal paths.
+- Use `@ControllerAdvice` with a global exception handler that maps exceptions to safe HTTP responses.
+- Disable Spring Boot's default error page (`server.error.include-stacktrace=never`).
+
+```java
+// ✅ GOOD — safe error response
+@ExceptionHandler(Exception.class)
+public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+    log.error("Unhandled exception", ex);
+    return ResponseEntity.status(500)
+        .body(new ErrorResponse("An unexpected error occurred"));
+}
+```
+
+## Logging & Auditing
+
+- Log authentication events (login success/failure, token refresh, logout) at INFO level.
+- Never log sensitive data: passwords, tokens, PII, or full request bodies containing credentials.
+- Use MDC to correlate logs with request/user context.
+
+## Dependency & Supply Chain Safety
+
+- Run `mvn dependency:tree` periodically; remove unused dependencies.
+- Enable OWASP Dependency-Check or Snyk in the CI pipeline.
+- Pin dependency versions in `pom.xml` — avoid dynamic/range versions.
+
+## Rate Limiting & DoS Protection
+
+- Apply rate limiting on authentication endpoints (login, register, password-reset).
+- Use Spring's `Filter` or a library like Bucket4j to enforce request quotas.
+
+## Actuator Security
+
+- Never expose all Actuator endpoints publicly; restrict to `health` and `info` in production.
+- Place management endpoints on a separate port or behind authentication.
+
+```yaml
+# ✅ GOOD — minimal actuator exposure
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  server:
+    port: 8081
+```

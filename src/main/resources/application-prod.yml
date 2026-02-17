@@ -1,0 +1,25 @@
+# Production profile configuration
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+
+  jpa:
+    show-sql: false
+
+# Management on a separate port in production
+management:
+  server:
+    port: 8081
+
+logging:
+  level:
+    root: WARN
+    com.ams: INFO

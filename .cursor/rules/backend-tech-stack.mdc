@@ -1,0 +1,31 @@
+---
+description: Tech stack for backend (Spring Boot 3, Security/JWT, JPA, PostgreSQL, Flyway, JUnit, containerized E2E)
+globs: "**/*.{java,kt}"
+alwaysApply: true
+---
+
+# Backend Tech Stack
+
+Use this stack for all backend work in this project.
+
+## Core
+
+- **Framework**: Spring Boot 3
+- **Security**: Spring Security + JWT (e.g. JJWT or spring-security-oauth2-resource-server)
+- **Persistence**: JPA + Hibernate
+- **Database**: PostgreSQL
+- **Migrations**: Flyway (versioned SQL in `src/main/resources/db/migration`)
+
+## Testing
+
+- **Unit tests**: JUnit 5 + Mockito
+  - Use `@ExtendWith(MockitoExtension.class)` or `@MockBean` in Spring tests.
+  - Place tests next to code or in `src/test/java` mirroring main package structure.
+- **Integration tests**: Spring Boot test slices (`@DataJpaTest`, `@WebMvcTest`) or `@SpringBootTest` with Testcontainers where needed.
+- **E2E tests**: Containerized (e.g. Testcontainers with PostgreSQL); run full app + DB in containers for end-to-end flows.
+
+## Conventions
+
+- Prefer Flyway for all schema and reference-data changes; no ad-hoc DDL in code.
+- Keep JWT config in Spring Security (filters, validation, authorities); use env/config for secrets.
+- Use Testcontainers for integration and E2E tests that require PostgreSQL.

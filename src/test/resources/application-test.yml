@@ -1,0 +1,20 @@
+# Test profile — uses Testcontainers PostgreSQL
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:16-alpine:///ams_test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+
+  flyway:
+    enabled: false  # Use Hibernate auto-DDL in tests for speed
+
+app:
+  cors:
+    allowed-origins: http://localhost:3000
+    allow-credentials: false
